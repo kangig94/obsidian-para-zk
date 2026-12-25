@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -6,6 +6,7 @@ import { StdioClientTransport } from "@modelcontextprotocol/sdk/client/stdio.js"
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { writeNodeExecutable } from "../harness/node-executable";
 
+const BUNDLE = path.resolve("clients/para-zk-mcp.mjs");
 const ECHO_ARGV = "console.log(JSON.stringify(process.argv.slice(2)));\n";
 
 // Drives the committed bundle, since that is what clients launch, against fake CLIs placed first on PATH.
@@ -29,10 +30,10 @@ describe("MCP CLI proxy", { timeout: 60_000 }, () => {
     rmSync(root, { recursive: true, force: true, maxRetries: 5 });
   });
 
-  async function connect(env: Record<string, string> = {}): Promise<void> {
+  async function connect(env: Record<string, string> = {}, bundle = BUNDLE): Promise<void> {
     await client.connect(new StdioClientTransport({
       command: process.execPath,
-      args: [path.resolve("clients/para-zk-mcp.mjs")],
+      args: [bundle],
       cwd: project,
       env: { PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}`, ...env },
       stderr: "ignore"
@@ -46,6 +47,17 @@ describe("MCP CLI proxy", { timeout: 60_000 }, () => {
     const result = await client.callTool({ name: "describe", arguments: { type: "llm-wiki" } });
 
     expect(result.content).toEqual([{ type: "text", text: '["para-zk:describe","type=llm-wiki"]\n' }]);
+  });
+
+  it("starts when the plugin folder is reached through a symlink", async () => {
+    const installed = path.join(root, "installed plugin");
+    const linked = path.join(root, "linked plugin");
+    mkdirSync(installed);
+    copyFileSync(BUNDLE, path.join(installed, "para-zk-mcp.mjs"));
+    symlinkSync(installed, linked, "junction");
+    await connect({}, path.join(linked, "para-zk-mcp.mjs"));
+
+    expect((await client.listTools()).tools.map((tool) => tool.name)).toEqual(["conventions", "describe"]);
   });
 
   it("falls back to obsidian when optsidian fails", async () => {
