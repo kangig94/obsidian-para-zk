@@ -237,24 +237,16 @@ async function main(): Promise<void> {
   await server.connect(new StdioServerTransport());
 }
 
-if (process.argv[1] && import.meta.url === fileUrlFromPath(process.argv[1])) {
+if (process.argv[1] && import.meta.url === moduleUrl(process.argv[1])) {
   main().catch((error) => {
     console.error(`PARA-ZK MCP server failed: ${errorMessage(error)}`);
     process.exit(1);
   });
 }
 
-function fileUrlFromPath(path: string): string {
-  let pathname = path.replace(/\\/g, "/");
-  if (/^[A-Za-z]:\//.test(pathname)) {
-    pathname = `/${pathname}`;
-  } else if (!pathname.startsWith("/")) {
-    pathname = `/${pathname}`;
-  }
-
-  const encoded = pathname.split("/").map((segment, index) => {
-    if (index === 1 && /^[A-Za-z]:$/.test(segment)) return segment;
-    return encodeURIComponent(segment);
-  }).join("/");
-  return `file://${encoded}`;
+// Node reports a module's URL with symlinks resolved, and plugin folders are often reached through one.
+function moduleUrl(path: string): string {
+  const { realpathSync } = process.getBuiltinModule("node:fs");
+  const { pathToFileURL } = process.getBuiltinModule("node:url");
+  return pathToFileURL(realpathSync(path)).href;
 }
