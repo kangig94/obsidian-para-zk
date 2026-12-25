@@ -12,7 +12,7 @@ Six tiers, dependencies pointing strictly downward:
 L4  Entry        main.ts (plugin)            mcp/server.ts (separate MCP process)
                     │  │  │                        │
 L3  Adapters    ┌── ux/   cli/   runtime/ ──┐   mcp/  (isolated: imports records only,
-                │     \     |     /          │          proxies the native CLI via argv)
+                │     \     |     /          │          proxies the native CLI in a child process)
 L2  CORE        │      workflows/* + templates.ts
                 │            │
 L1  Vault       │      vault/ (files, frontmatter, sections, paths, host)

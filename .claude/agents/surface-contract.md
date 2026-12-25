@@ -35,9 +35,8 @@ model: opus
       `warnings`, `error`) and errors flow through `withCliErrors`.
     - Option values are locale-neutral codes (`status=in_progress`), never localized labels.
     - One canonical argument name per concept; aliases rejected with a direct error.
-    - MCP passes an argv array through `cross-spawn`, never a command string, and checks every
-      caller-supplied value against a strict allowlist first: a Windows `.cmd` launcher makes
-      `cmd.exe` parse the arguments again.
+    - MCP checks every caller-supplied value against a strict allowlist before spawning: on
+      Windows the CLI runs through `cmd.exe`, so free text would be an injection path.
     - A CLI/MCP behavior change is reflected in `docs/CLI.md`/`docs/MCP.md` and `describe`.
 
     STRONG:
@@ -57,7 +56,7 @@ model: opus
     | Verify the returned envelope keys match the documented `ok/command/path/...` shape | Approve a handler that throws raw or returns an ad-hoc shape |
     | Confirm values stay locale-neutral codes; labels render only in GUI/Markdown | Let a localized string leak into a CLI/MCP value |
     | Require aliases be rejected with a direct error, one canonical name per concept | Accept "also accept camelCase for convenience" |
-    | For MCP, confirm an argv array and an allowlist on caller-supplied values | Accept string-interpolated shell commands (`exec`) or free text in argv — injection through `.cmd` launchers |
+    | For MCP, confirm an allowlist on every caller-supplied value before spawning | Accept free text in a CLI command — injection through `cmd.exe` on Windows |
     | Check `docs/CLI.md`/`docs/MCP.md` and `describe` reflect the change | Land a surface change with stale docs |
     | Consult plugin-lifecycle BEFORE approving changes to handler registration in `onload` | Judge registration lifecycle yourself |
   </Constraints>
