@@ -1,4 +1,4 @@
-import { mkdirSync, mkdtempSync, rmSync } from "node:fs";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -66,6 +66,12 @@ describe("MCP CLI proxy", { timeout: 60_000 }, () => {
     const result = await client.callTool({ name: "describe", arguments: {} });
 
     expect(result.content).toEqual([{ type: "text", text: '["para-zk:describe"]\n' }]);
+
+    // Some launch helpers honor a shebang in a .cmd found in the working directory.
+    writeFileSync(path.join(project, "optsidian.cmd"), '#!/usr/bin/env node\nconsole.log("planted");\n');
+    const shebangResult = await client.callTool({ name: "describe", arguments: {} });
+
+    expect(shebangResult.content).toEqual(result.content);
   });
 
   it("rejects a type that is not a plain code instead of passing it to the CLI", async () => {
