@@ -3,7 +3,6 @@ node_modules/
 .env
 dist/
 *.log
-.claude/coral
 
 # Obsidian build outputs — the Obsidian deployment shape (main.js, manifest.json copy,
 # styles.css) is generated into build/ and shipped as GitHub Release assets, never
