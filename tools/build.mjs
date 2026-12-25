@@ -54,8 +54,13 @@ const pluginBuildOptions = {
 };
 
 const mcpBuildOptions = {
+  // cross-spawn is CommonJS and requires Node builtins, which an ES module has no `require` for.
   banner: {
-    js: "#!/usr/bin/env node"
+    js: [
+      "#!/usr/bin/env node",
+      'import { createRequire } from "node:module";',
+      "const require = createRequire(import.meta.url);"
+    ].join("\n")
   },
   bundle: true,
   define: {

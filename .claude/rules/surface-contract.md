@@ -19,9 +19,10 @@ the GUI by sharing `src/workflows/`, and their documented contracts must match t
   wrapper, never thrown raw.
 - Option values are locale-neutral codes; one canonical argument name per concept;
   aliases rejected with a direct error.
-- MCP `replace`/`set`/`add` map to `para-zk:update-*` argv via `execFile` (never a
-  shell) — multi-line/quotes/`$`/backticks must survive untouched. Tool calls stay
-  serialized to avoid same-note races.
+- MCP tools (`conventions`, `describe`) are read-only and pass an argv array through
+  `cross-spawn`, never a command string. On Windows a `.cmd` launcher makes `cmd.exe`
+  parse those arguments again, so every caller-supplied value must match a strict
+  allowlist before spawning. Free text must not be passed this way.
 - A change to CLI commands/flags/output is reflected in `docs/CLI.md` and surfaced by
   `para-zk:describe`; an MCP tool change is reflected in `docs/MCP.md`.
 

@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { CallToolRequestSchema, ListToolsRequestSchema, type CallToolResult, type ListToolsResult } from "@modelcontextprotocol/sdk/types.js";
+import spawn from "cross-spawn";
 
 // Injected from package.json at build time (esbuild `define`); the guard keeps the
 // unbundled path (tests, tsc) working without hardcoding the version in source.
@@ -12,7 +13,7 @@ type CliEnv = {
   PARA_ZK_CLI?: string;
 };
 
-type ExecFileTextResult = {
+type CliResult = {
   stdout: string;
   error?: string;
 };
@@ -27,6 +28,9 @@ const FALLBACK_HOWTO_OPTSIDIAN = "PARA-ZK CLI detected but no running Obsidian v
 const REPO_URL = "https://github.com/kangig94/obsidian-para-zk";
 const INSTALL_OPTSIDIAN = `Set up a vault in two steps: (1) install the plugin — \`optsidian plugin:install url=${REPO_URL} enable\` (add vault-path=<path> for a non-active vault); (2) initialize the vault — \`optsidian para-zk:setup deps=required\` (creates the PARA/ZK layout and installs the required community plugins; add deps=all for UX enhancements and locale=ko for Korean).`;
 const INSTALL_OBSIDIAN = `Set up a vault in two steps: (1) install the plugin — via BRAT (in Obsidian: BRAT → Add beta plugin → ${REPO_URL}) or download manifest.json, main.js, and styles.css from the latest release at ${REPO_URL}/releases into <vault>/.obsidian/plugins/para-zk/, then enable PARA-ZK under Settings > Community plugins; (2) initialize the vault — run \`para-zk:setup deps=required\` (add deps=all for UX enhancements and locale=ko for Korean).`;
+// Surface types are plain codes. Anything else must never reach the CLI: on Windows a .cmd launcher
+// makes cmd.exe parse its arguments again, so shell metacharacters would run as commands.
+const SURFACE_TYPE_CODE = /^[a-z][a-z0-9_-]*$/i;
 const NO_ARGS_INPUT_SCHEMA = {
   type: "object",
   properties: {},
@@ -121,7 +125,7 @@ async function cliTextFromAvailable(command: "conventions" | "describe", env: Cl
   let reason = "no CLI attempted";
 
   for (const cli of order) {
-    const result = await execFileTextResult(cli, [`para-zk:${command}`, ...commandArgs], 15_000);
+    const result = await runCli(cli, [`para-zk:${command}`, ...commandArgs], 15_000);
     if (!result.error && result.stdout.trim()) {
       return command === "conventions" ? withSafety(result.stdout) : result.stdout;
     }
@@ -138,6 +142,7 @@ function describeCliArgs(args: unknown): string[] {
   const type = (args as Record<string, unknown>).type;
   if (type === undefined || type === null || type === "") return [];
   if (typeof type !== "string") throw new Error("describe type must be a string");
+  if (!SURFACE_TYPE_CODE.test(type)) throw new Error("describe type must be a surface type code such as llm-wiki");
   return [`type=${type}`];
 }
 
@@ -155,27 +160,35 @@ function textToolResult(text: string, isError = false): CallToolResult {
   };
 }
 
-function execFileTextResult(file: string, args: string[], timeout: number): Promise<ExecFileTextResult> {
-  return new Promise((resolve, reject) => {
-    try {
-      process.getBuiltinModule("node:child_process").execFile(file, args, { timeout, windowsHide: true }, (error, stdout) => {
-        resolve({
-          stdout: textFromExecOutput(stdout),
-          ...(error ? { error: errorMessage(error) } : {})
-        });
-      });
-    } catch (error) {
-      reject(error instanceof Error ? error : new Error(String(error)));
-    }
+// cross-spawn because npm installs optsidian on Windows as a .cmd launcher, which Node cannot start directly.
+function runCli(cli: ParaZkCli, args: string[], timeout: number): Promise<CliResult> {
+  return new Promise((resolve) => {
+    const child = spawn(cli, args, { windowsHide: true });
+    let stdout = "";
+    let stderr = "";
+    // Killing a .cmd launcher leaves the CLI it started holding the pipes, so release them here as well.
+    const timer = setTimeout(() => {
+      child.kill();
+      child.stdout?.destroy();
+      child.stderr?.destroy();
+      resolve({ stdout, error: `${cli} did not finish within ${timeout} ms` });
+    }, timeout);
+    child.stdout?.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
+    child.stderr?.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
+
+    child.on("error", (error) => {
+      clearTimeout(timer);
+      resolve({ stdout, error: errorMessage(error) });
+    });
+    child.on("close", (code, signal) => {
+      clearTimeout(timer);
+      resolve(code === 0 ? { stdout } : { stdout, error: `${cli} exited with ${signal ?? `code ${code}`}: ${stderr.trim()}` });
+    });
   });
 }
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-function textFromExecOutput(value: string | Buffer): string {
-  return typeof value === "string" ? value : value.toString("utf8");
 }
 
 function createServer(): McpServer {
@@ -217,6 +230,9 @@ function createServer(): McpServer {
 }
 
 async function main(): Promise<void> {
+  // Clients start this server in the open project, where Windows would otherwise prefer a planted
+  // optsidian.cmd or obsidian.exe over the installed CLI on PATH.
+  process.env.NoDefaultCurrentDirectoryInExePath = "1";
   const server = createServer();
   await server.connect(new StdioServerTransport());
 }
