@@ -975,7 +975,7 @@ function dashboardDueProjects(t: ReturnType<typeof localePack>, limit: number): 
   return fenced("dataview", [
     `TABLE WITHOUT ID file.link AS "${t.labels.project}", priority AS "${t.labels.priority}", due_date AS "${t.labels.dueDate}"`,
     `FROM ${dataviewSource(PARA_ZK_PATHS.projectsFolder)}`,
-    `WHERE type = "project" AND ${dataviewNotArchived()} AND due_date AND date(due_date) <= date(today) + dur(7 days)`,
+    `WHERE type = "project" AND ${dataviewNotArchived()} AND due_date AND date(due_date) >= date(today) AND date(due_date) <= date(today) + dur(7 days)`,
     "SORT due_date ASC",
     `LIMIT ${limit}`
   ]);

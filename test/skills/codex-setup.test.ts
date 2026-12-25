@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
@@ -36,8 +36,31 @@ describe("codex-setup", () => {
     expect(generated).not.toContain("requires the Optsidian MCP command runner");
   });
 
+  it("converts agent files checked out with CRLF line endings", () => {
+    const sourceDir = mkdtempSync(path.join(os.tmpdir(), "para-zk-codex-source-"));
+    const outDir = mkdtempSync(path.join(os.tmpdir(), "para-zk-codex-agents-"));
+    tempRoots.push(sourceDir, outDir);
+    writeFileSync(
+      path.join(sourceDir, "sample.md"),
+      "---\r\nname: sample\r\ndescription: Sample agent\r\n---\r\nFirst line\r\nSecond line\r\n"
+    );
+
+    execFileSync(process.execPath, [
+      path.resolve("clients/skills/codex-setup/scripts/install-codex-agents.mjs"),
+      "--out-dir",
+      outDir,
+      "--source-dir",
+      sourceDir
+    ]);
+
+    const generated = readFileSync(path.join(outDir, "sample.toml"), "utf8");
+    expect(generated).toContain('name = "sample"');
+    expect(generated).toContain("First line\nSecond line");
+    expect(generated).not.toContain("\r");
+  });
+
   it("documents runtime transport checks as non-blocking setup diagnostics", () => {
-    const skill = readFileSync(path.resolve("clients/skills/codex-setup/SKILL.md"), "utf8");
+    const skill = readFileSync(path.resolve("clients/skills/codex-setup/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
 
     expect(skill).toContain("Do not block installation on Optsidian or its MCP");
     expect(skill).toContain("The agent files are still installed successfully.");

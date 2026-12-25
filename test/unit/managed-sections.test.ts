@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { MarkdownRenderChild } from "obsidian";
 import { DEFAULT_SETTINGS } from "../../src/types";
 import type { ParaZkPluginContext } from "../../src/plugin-interface";
+import { ManagedPanelController } from "../../src/ux/blocks/managed-sections";
 
 const childCounts = vi.hoisted(() => ({
   dataview: 0,
@@ -103,8 +104,7 @@ describe("ManagedPanelController", () => {
     childCounts.connectedLoads.tasks.length = 0;
   });
 
-  it("reuses block children when the managed layout is unchanged", async () => {
-    const { ManagedPanelController } = await import("../../src/ux/blocks/managed-sections");
+  it("reuses block children when the managed layout is unchanged", () => {
     const root = new FakeElement("div");
     fakeDocumentBody.appendChild(root);
     const parent = new MarkdownRenderChild(root.asHtml());
@@ -136,8 +136,7 @@ describe("ManagedPanelController", () => {
     expect(childCounts.unloaded).toBe(2);
   });
 
-  it("removes newly appended entries when a managed child fails to load", async () => {
-    const { ManagedPanelController } = await import("../../src/ux/blocks/managed-sections");
+  it("removes newly appended entries when a managed child fails to load", () => {
     const root = new FakeElement("div");
     fakeDocumentBody.appendChild(root);
     const parent = new MarkdownRenderChild(root.asHtml());
@@ -153,8 +152,7 @@ describe("ManagedPanelController", () => {
     expect(childCounts.unloaded).toBe(1);
   });
 
-  it("removes helper-created elements when managed child construction fails", async () => {
-    const { ManagedPanelController } = await import("../../src/ux/blocks/managed-sections");
+  it("removes helper-created elements when managed child construction fails", () => {
     const root = new FakeElement("div");
     fakeDocumentBody.appendChild(root);
     const parent = new MarkdownRenderChild(root.asHtml());

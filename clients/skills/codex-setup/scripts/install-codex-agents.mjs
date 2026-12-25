@@ -37,7 +37,7 @@ if (!options.dryRun) {
 }
 
 for (const file of files) {
-  const source = await readFile(file, "utf8");
+  const source = (await readFile(file, "utf8")).replace(/\r\n/g, "\n");
   const agent = convertAgentMarkdown(source, file, relative(sourceDir, file), warnings);
   const target = join(outDir, `${agent.name}.toml`);
   const current = existsSync(target) ? await readFile(target, "utf8") : undefined;

@@ -70,7 +70,7 @@ rules easier to audit. It is not allowed merely because a file is long.
   adapters should stay focused on input shape, output shape, and host integration.
 - If GUI and CLI would duplicate behavior, move the shared side effect down into
   `src/workflows/`. Do not fix drift by copying logic between adapters.
-- MCP remains a CLI proxy. `src/mcp/` maps tool calls to native CLI argv via `execFile`;
+- MCP remains a CLI proxy. `src/mcp/` maps tool calls to native CLI argv via `cross-spawn`;
   it must not import the workflow core.
 
 **Keep vault safety visible**:
@@ -118,7 +118,7 @@ rules easier to audit. It is not allowed merely because a file is long.
 | `src/cli/` | L3 Adapter | LLM/automation CLI over workflows | May import L0–L2; NEVER `ux/` |
 | `src/ux/` | L3 Adapter | Obsidian GUI: commands, ribbon, renderers, controls | May import L0–L2; NEVER `cli/` |
 | `src/runtime/` | L3 Adapter | Settings, idempotent setup, dependency config | May import L0–L2; NEVER `ux/` or `cli/` |
-| `src/mcp/` | L3 Adapter | Thin MCP server; proxies the native CLI via `execFile` | Isolated — imports only `records`; does NOT link the core |
+| `src/mcp/` | L3 Adapter | Thin MCP server; proxies the native CLI via `cross-spawn` | Isolated — imports only `records`; does NOT link the core |
 | `src/main.ts`, `src/mcp/server.ts` | L4 Entry | Plugin composition root / MCP process entry | Wire adapters together |
 
 Key rules (enforced by `pnpm run lint:architecture`):

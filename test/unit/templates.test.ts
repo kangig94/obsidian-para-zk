@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dataviewViewBlock, managedUiBlocksForType, renderTemplate, TEMPLATE_NAMES } from "../../src/templates";
+import { dataviewViewBlock, managedArtifacts, managedUiBlocksForType, renderTemplate, TEMPLATE_NAMES } from "../../src/templates";
 import { DEFAULT_SETTINGS } from "../../src/types";
 
 describe("managed templates", () => {
@@ -234,6 +234,16 @@ describe("managed templates", () => {
     }
     expect(renderTemplate("retro", DEFAULT_SETTINGS)).toContain('areas: "{{areas_frontmatter}}"');
     expect(renderTemplate("project", DEFAULT_SETTINGS)).toContain('status: "{{status}}"');
+  });
+
+  it("lists only projects due between today and 7 days ahead on the home and projects dashboards", () => {
+    const dashboards = managedArtifacts(DEFAULT_SETTINGS)
+      .filter((artifact) => artifact.content.includes("dur(7 days)"));
+
+    expect(dashboards).toHaveLength(2);
+    for (const { content } of dashboards) {
+      expect(content).toContain("date(due_date) >= date(today) AND date(due_date) <= date(today) + dur(7 days)");
+    }
   });
 
   it("keeps retro summary empty by default", () => {
