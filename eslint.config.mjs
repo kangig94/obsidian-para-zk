@@ -19,6 +19,7 @@ export default [
     },
     rules: {
       "obsidianmd/prefer-create-el": "error",
+      "obsidianmd/prefer-window-timers": "error",
       "obsidianmd/settings-tab/prefer-setting-definitions": "error"
     }
   }

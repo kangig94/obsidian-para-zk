@@ -170,21 +170,18 @@ function runCli(cli: ParaZkCli, args: string[], timeout: number): Promise<CliRes
     let stdout = "";
     let stderr = "";
     // Killing cmd.exe leaves the CLI it started holding the pipes, so release them here as well.
-    const timer = setTimeout(() => {
+    // Once the CLI has finished, all of this is a no-op.
+    AbortSignal.timeout(timeout).addEventListener("abort", () => {
       child.kill("SIGKILL");
       child.stdout.destroy();
       child.stderr.destroy();
       resolve({ stdout, error: `${cli} did not finish within ${timeout} ms` });
-    }, timeout);
+    });
     child.stdout.setEncoding("utf8").on("data", (chunk: string) => { stdout += chunk; });
     child.stderr.setEncoding("utf8").on("data", (chunk: string) => { stderr += chunk; });
 
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      resolve({ stdout, error: errorMessage(error) });
-    });
+    child.on("error", (error) => resolve({ stdout, error: errorMessage(error) }));
     child.on("close", (code, signal) => {
-      clearTimeout(timer);
       resolve(code === 0 ? { stdout } : { stdout, error: `${cli} exited with ${signal ?? `code ${code}`}: ${stderr.trim()}` });
     });
   });
