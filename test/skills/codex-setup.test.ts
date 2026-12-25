@@ -60,7 +60,7 @@ describe("codex-setup", () => {
   });
 
   it("documents runtime transport checks as non-blocking setup diagnostics", () => {
-    const skill = readFileSync(path.resolve("clients/skills/codex-setup/SKILL.md"), "utf8");
+    const skill = readFileSync(path.resolve("clients/skills/codex-setup/SKILL.md"), "utf8").replace(/\r\n/g, "\n");
 
     expect(skill).toContain("Do not block installation on Optsidian or its MCP");
     expect(skill).toContain("The agent files are still installed successfully.");

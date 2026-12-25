@@ -222,7 +222,7 @@ describe("para-zk context SessionStart hook", () => {
 
     expect(resolveCliCommand({ PATH: bin })).toBe("obsidian");
 
-    const optsidian = path.join(bin, "optsidian");
+    const optsidian = path.join(bin, process.platform === "win32" ? "optsidian.cmd" : "optsidian");
     writeFileSync(optsidian, "#!/bin/sh\n");
     chmodSync(optsidian, 0o755);
 

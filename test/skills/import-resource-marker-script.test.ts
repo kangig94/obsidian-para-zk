@@ -1,10 +1,23 @@
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { execFileSync, spawnSync } from "node:child_process";
 import { afterEach, describe, expect, it } from "vitest";
+import { writeNodeExecutable } from "../harness/node-executable";
 
 const tempRoots: string[] = [];
+const python = resolvePython();
+
+// Windows may expose `python3` only as a Microsoft Store stub that exits non-zero, so probe
+// each candidate and fall back to an interpreter managed by uv.
+function resolvePython(): string {
+  for (const command of ["python3", "python"]) {
+    if (spawnSync(command, ["--version"]).status === 0) return command;
+  }
+  const managed = spawnSync("uv", ["python", "find"], { encoding: "utf8" });
+  if (managed.status === 0) return managed.stdout.trim();
+  throw new Error("Python 3 is required to test marker_pdf_convert.py");
+}
 
 function tempRoot(): string {
   const dir = mkdtempSync(path.join(os.tmpdir(), "para-zk-marker-script-"));
@@ -14,7 +27,7 @@ function tempRoot(): string {
 
 function parseResult(output: string): Record<string, string> {
   const result: Record<string, string> = {};
-  for (const line of output.trim().split(/\n/)) {
+  for (const line of output.trim().split(/\r?\n/)) {
     const match = /^([^:]+):\s*(.*)$/.exec(line);
     if (match) result[match[1].toLowerCase().replaceAll(" ", "_")] = match[2];
   }
@@ -25,7 +38,8 @@ afterEach(() => {
   while (tempRoots.length) rmSync(tempRoots.pop()!, { recursive: true, force: true });
 });
 
-describe("import-resource marker fallback script", () => {
+// Each test launches a chain of processes, which can take seconds apiece on a busy Windows machine.
+describe("import-resource marker fallback script", { timeout: 60_000 }, () => {
   it("falls back from a failed full marker run to sequential page ranges and merges output", () => {
     const root = tempRoot();
     const bin = path.join(root, "bin");
@@ -34,21 +48,9 @@ describe("import-resource marker fallback script", () => {
     mkdirSync(bin, { recursive: true });
     writeFileSync(pdf, "%PDF-1.7\n");
 
-    const pdfinfo = path.join(bin, "pdfinfo");
-    writeFileSync(
-      pdfinfo,
-      `#!/bin/sh
-echo "Title: fake"
-echo "Pages: 3"
-`
-    );
-    chmodSync(pdfinfo, 0o755);
+    writeNodeExecutable(bin, "pdfinfo", 'console.log("Title: fake");\nconsole.log("Pages: 3");\n');
 
-    const marker = path.join(bin, "marker_single");
-    writeFileSync(
-      marker,
-      `#!/usr/bin/env node
-import fs from "node:fs";
+    const marker = writeNodeExecutable(bin, "marker_single", `import fs from "node:fs";
 import path from "node:path";
 const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(calls)}, args.join(" ") + "\\n");
@@ -65,12 +67,10 @@ fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "sample.md"), "# Page " + page + "\\n\\n![figure](image.png)\\n");
 fs.writeFileSync(path.join(dir, "image.png"), "image-" + page);
 fs.writeFileSync(path.join(dir, "sample_meta.json"), "{}\\n");
-`
-    );
-    chmodSync(marker, 0o755);
+`);
 
     const script = path.resolve("clients/skills/import-resource/scripts/marker_pdf_convert.py");
-    const proc = spawnSync("python3", [script, pdf, "--marker-bin", "marker_single"], {
+    const proc = spawnSync(python, [script, pdf, "--marker-bin", marker], {
       cwd: path.resolve("."),
       env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}` },
       encoding: "utf8"
@@ -78,7 +78,7 @@ fs.writeFileSync(path.join(dir, "sample_meta.json"), "{}\\n");
     expect(proc.status).toBe(0);
     expect(proc.stderr).toContain("Saving marker output to: ");
 
-    expect(proc.stdout).toMatch(/^OK\n/);
+    expect(proc.stdout).toMatch(/^OK\r?\n/);
     const result = parseResult(proc.stdout);
     tempRoots.push(result.output_dir);
     expect(result.mode).toBe("page-fallback");
@@ -100,7 +100,7 @@ fs.writeFileSync(path.join(dir, "sample_meta.json"), "{}\\n");
       expect(readFileSync(path.join(result.output_dir, "sample", link), "utf8")).toMatch(/^image-/);
     }
 
-    expect(readFileSync(calls, "utf8").trim().split(/\n/).map((line) => line.includes("--page_range"))).toEqual([
+    expect(readFileSync(calls, "utf8").trim().split(/\r?\n/).map((line) => line.includes("--page_range"))).toEqual([
       false,
       true,
       true,
@@ -117,20 +117,9 @@ fs.writeFileSync(path.join(dir, "sample_meta.json"), "{}\\n");
     mkdirSync(bin, { recursive: true });
     writeFileSync(pdf, "%PDF-1.7\n");
 
-    const pdfinfo = path.join(bin, "pdfinfo");
-    writeFileSync(
-      pdfinfo,
-      `#!/bin/sh
-echo "Pages: 3"
-`
-    );
-    chmodSync(pdfinfo, 0o755);
+    writeNodeExecutable(bin, "pdfinfo", 'console.log("Pages: 3");\n');
 
-    const marker = path.join(bin, "marker_single");
-    writeFileSync(
-      marker,
-      `#!/usr/bin/env node
-import fs from "node:fs";
+    const marker = writeNodeExecutable(bin, "marker_single", `import fs from "node:fs";
 import path from "node:path";
 const args = process.argv.slice(2);
 fs.appendFileSync(${JSON.stringify(calls)}, args.join(" ") + "\\n");
@@ -141,14 +130,12 @@ const dir = path.join(out, "sample");
 fs.mkdirSync(dir, { recursive: true });
 fs.writeFileSync(path.join(dir, "sample.md"), "# Range " + range + "\\n");
 fs.writeFileSync(path.join(dir, "sample_meta.json"), "{}\\n");
-`
-    );
-    chmodSync(marker, 0o755);
+`);
 
     const script = path.resolve("clients/skills/import-resource/scripts/marker_pdf_convert.py");
     const stdout = execFileSync(
-      "python3",
-      [script, pdf, "--output_dir", out, "--marker-bin", "marker_single", "--page-range", "0-1"],
+      python,
+      [script, pdf, "--output_dir", out, "--marker-bin", marker, "--page-range", "0-1"],
       {
         cwd: path.resolve("."),
         env: { ...process.env, PATH: `${bin}${path.delimiter}${process.env.PATH ?? ""}` },
@@ -250,17 +237,10 @@ class ConfigParser:
 `
     );
 
-    const pdfinfo = path.join(bin, "pdfinfo");
-    writeFileSync(
-      pdfinfo,
-      `#!/bin/sh
-echo "Pages: 3"
-`
-    );
-    chmodSync(pdfinfo, 0o755);
+    writeNodeExecutable(bin, "pdfinfo", 'console.log("Pages: 3");\n');
 
     const script = path.resolve("clients/skills/import-resource/scripts/marker_pdf_convert.py");
-    const stdout = execFileSync("python3", [script, pdf, "--output_dir", out], {
+    const stdout = execFileSync(python, [script, pdf, "--output_dir", out], {
       cwd: path.resolve("."),
       env: {
         ...process.env,
@@ -278,7 +258,7 @@ echo "Pages: 3"
     expect(result.device).toMatch(/^(cpu|cuda|mps|unknown)$/);
     expect(result.pages).toBe("3/3");
     expect(readFileSync(result.markdown, "utf8")).toContain("# Page 2");
-    expect(readFileSync(calls, "utf8").trim().split(/\n/)).toEqual([
+    expect(readFileSync(calls, "utf8").trim().split(/\r?\n/)).toEqual([
       "create_model_dict",
       "convert:None",
       "convert:0",

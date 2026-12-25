@@ -3,5 +3,5 @@
   "entry": ["src/main.ts", "src/mcp/server.ts", "tools/*.mjs"],
   "project": ["src/**/*.ts"],
   "tags": ["-@internal"],
-  "ignoreBinaries": ["quartz", "python3"]
+  "ignoreBinaries": ["quartz", "uv"]
 }
