@@ -8,8 +8,8 @@
     "node": ">=24.2"
   },
   "scripts": {
-    "build": "NODE_ENV=production node tools/build.mjs production",
-    "build:release": "NODE_ENV=production node tools/build.mjs production --release",
+    "build": "node tools/build.mjs production",
+    "build:release": "node tools/build.mjs production --release",
     "version": "pnpm run build:release && git add -u",
     "dev": "node tools/build.mjs",
     "watch": "node tools/build.mjs --watch",

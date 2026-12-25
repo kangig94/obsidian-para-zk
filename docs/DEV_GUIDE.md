@@ -32,7 +32,7 @@ committed at `clients/para-zk-mcp.mjs` because the Claude Code / Codex marketpla
 
 | Task | Command | Notes |
 |------|---------|-------|
-| Production build | `pnpm run build` | `NODE_ENV=production node tools/build.mjs production`; minified |
+| Production build | `pnpm run build` | `node tools/build.mjs production`; minified |
 | Dev build | `pnpm run dev` | Non-minified, inline sourcemaps |
 | Watch | `pnpm run watch` | Rebuilds both bundles + re-syncs on change |
 | Sync to a vault | `pnpm run sync` | Standalone sync helper |
@@ -108,7 +108,7 @@ matches. User content notes outside the managed scaffolding set are never touche
 |-----|---------|---------|
 | `OBSIDIAN_PLUGIN_DIR` | `tools/build.mjs` | Copy build artifacts into a vault's plugin dir |
 | `PARA_ZK_TEST_VAULT` | smoke test / manual | Disposable vault path |
-| `NODE_ENV=production` | `pnpm run build` | Minified production bundle |
+| `NODE_ENV=production` | `tools/build.mjs` | Minified bundle, same as the `production` argument `pnpm run build` passes |
 | `.env` (root) | tooling | Local overrides loaded by the build/smoke scripts |
 
 ## Versioning
